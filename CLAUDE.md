@@ -15,9 +15,6 @@ source venv/bin/activate
 # Scrape Google Maps leads
 python run.py scrape
 
-# Find Instagram profiles for Rohini gyms
-python instagram_scraper.py
-
 # Score Delhi gyms for viability (WhatsApp bot sales)
 python viability_scorer.py
 
@@ -33,23 +30,23 @@ cd "whatsapp_msg sender" && python mark_sent.py
 **Data flow:** `config.py` → `scraper/scraper.py` → `leads.csv` → `whatsapp_msg sender/script_sender.py`
 
 - **`config.py`** — single source of truth for filters (rating, reviews, business types) and target cities per state. Edit here to change what gets scraped.
-- **`scraper/scraper.py`** — Playwright-based async scraper. Searches Google Maps, scrolls the results feed, visits each place detail page to extract name/phone/rating/reviews/address. Deduplicates by phone number. Appends to `leads.csv` (never overwrites).
+- **`scraper/scraper.py`** — Playwright async scraper. Searches Google Maps, scrolls the results feed, visits each place detail page to extract name/phone/rating/reviews/address. Deduplicates by phone. Appends to `leads.csv`, never overwrites.
 - **`run.py`** — thin CLI wrapper; only command is `scrape`.
-- **`whatsapp_msg sender/script_sender.py`** — reads `leads.csv`, filters rows where `Status == "New"`, opens WhatsApp Web URLs with pre-filled messages, uses `pyautogui` to press Enter. Updates `Status` to `"Sent"` after each send. Requires WhatsApp Web already logged in. Mac-only (uses `command+w` to close tabs).
-- **`instagram_scraper.py`** — generates candidate Instagram handles from gym names, verifies them by fetching IG profile pages directly (no login, no search engine needed). Outputs `rohini_gyms_instagram.csv` with handle, followers, posts, confidence level.
+- **`whatsapp_msg sender/script_sender.py`** — reads `leads.csv`, filters `Status == "New"`, opens WhatsApp Web URLs with pre-filled messages, uses `pyautogui` to press Enter. Updates `Status` to `"Sent"` after each send. Requires WhatsApp Web already logged in. Mac-only (`command+w` to close tabs).
+- **`whatsapp_msg sender/mark_sent.py`** — manually marks a range of rows as Sent in `leads.csv` without sending messages.
 - **`viability_scorer.py`** — scores Delhi gyms from `leads.csv` for sales viability. Outputs `delhi_gyms_viability.csv` sorted by score descending.
 
 ## leads.csv
 
-Central data store. `Status` column drives everything: `"New"` = unsent, `"Sent"` = messaged. Never delete rows — mark as Sent instead. All scrapers/senders read and write this file.
+Central data store. `Status` column drives everything: `"New"` = unsent, `"Sent"` = messaged. Never delete rows — mark as Sent instead.
 
 ## Key details
 
-- `DELAY_BETWEEN = 20` seconds in `script_sender.py` — do not reduce below 15 to avoid WhatsApp bans.
-- Chain gyms (cult, gold's gym, anytime fitness, etc.) are filtered out in `viability_scorer.py` and `scraper.py` — they're not viable sales targets.
-- Instagram scraper uses mobile User-Agent to get meta description bios without login. Confidence: `high` = 2+ name word matches or 100+ followers; `medium` = has posts; `low` = handle exists but unverified.
-- Phone numbers in `leads.csv` are stored with country code prefix (e.g., `919999123456` = +91 99991 23456).
+- `DELAY_BETWEEN = 20` seconds in `script_sender.py` — do not go below 15 to avoid WhatsApp bans.
+- Chain gyms/salons (cult, gold's gym, lakme, jawed habib, etc.) are filtered out in the scraper — not viable sales targets.
+- Phone numbers stored with country code prefix e.g. `919999123456` = +91 99991 23456.
+- Viability scorer: chains score -99 (excluded); sweet spot is independent gyms with 100–500 reviews, rating 4.0+, Status=New.
 
 ## Git
 
-Always push to git and GitHub regularly after changes.
+Always push to git and GitHub after changes.
